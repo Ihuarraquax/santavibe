@@ -147,7 +147,7 @@ try
 
         options.AddPolicy("register", context =>
             System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
-                partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                partitionKey: context.GetClientIp(),
                 factory: _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
                 {
                     PermitLimit = 5, // 5 attempts
@@ -158,7 +158,7 @@ try
 
         options.AddPolicy("login", context =>
             System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
-                partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                partitionKey: context.GetClientIp(),
                 factory: _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
                 {
                     PermitLimit = 5, // 5 attempts
@@ -169,7 +169,7 @@ try
 
         options.AddPolicy("gift-suggestions", context =>
             System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
-                partitionKey: context.User?.Identity?.Name ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                partitionKey: context.GetUserOrClientIpKey(),
                 factory: _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
                 {
                     PermitLimit = 5, // 5 requests per user
@@ -313,14 +313,15 @@ try
     // Apply CORS middleware (must be before authentication and authorization)
     app.UseCors("CorsPolicy");
 
-    // Apply rate limiting middleware (skip in testing environment)
+    app.UseAuthentication();
+    app.UseAuthorization();
+
+    // Apply rate limiting middleware (skip in testing environment).
+    // Must run after authentication so per-user partitions can read the user id.
     if (!app.Configuration.GetValue<bool>("DisableRateLimiting"))
     {
         app.UseRateLimiter();
     }
-
-    app.UseAuthentication();
-    app.UseAuthorization();
     Microsoft.IdentityModel.Logging.IdentityModelEventSource.ShowPII = true;
     app.UseSerilogRequestLogging();
     // Map endpoints (Vertical Slice Architecture)

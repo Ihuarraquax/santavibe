@@ -136,12 +136,14 @@ export class RegistrationFormComponent {
         emailControl.markAsTouched();
         emailControl.updateValueAndValidity({ onlySelf: false });
       }
-    } else if (error.message?.includes('rate limit') || error.message?.includes('zbyt wiele')) {
-      // Rate limit
-      this.formLevelError.set('Zbyt wiele prób rejestracji. Spróbuj ponownie później. ⏰');
+    } else if (error.error === 'RateLimitExceeded') {
+      this.formLevelError.set('Zbyt wiele prób rejestracji. Spróbuj ponownie za kilka minut. ⏰');
+    } else if (error.error === 'UnknownError' || !error.message) {
+      // Non-API failure - never surface raw HTTP client messages to the user
+      this.formLevelError.set('Ups! Coś poszło nie tak. Spróbuj ponownie. 🎄');
     } else {
-      // Generic error
-      this.formLevelError.set(error.message || 'Ups! Coś poszło nie tak. Spróbuj ponownie. 🎄');
+      // API ErrorResponse or NetworkError - message is already user-friendly
+      this.formLevelError.set(error.message);
     }
   }
 

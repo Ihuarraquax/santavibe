@@ -144,13 +144,29 @@ try
     builder.Services.AddRateLimiter(options =>
     {
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+        options.OnRejected = async (context, cancellationToken) =>
+        {
+            if (context.Lease.TryGetMetadata(System.Threading.RateLimiting.MetadataName.RetryAfter, out var retryAfter))
+            {
+                context.HttpContext.Response.Headers.RetryAfter =
+                    ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
 
+            await context.HttpContext.Response.WriteAsJsonAsync(new ErrorResponse
+            {
+                Error = "RateLimitExceeded",
+                Message = "Zbyt wiele prób. Spróbuj ponownie za kilka minut."
+            }, cancellationToken);
+        };
+
+        // Register/login are partitioned per client IP. Households on one Wi-Fi and mobile
+        // carriers (CGNAT) share an IP, so limits must allow several people signing up together.
         options.AddPolicy("register", context =>
             System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
                 partitionKey: context.GetClientIp(),
                 factory: _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
                 {
-                    PermitLimit = 5, // 5 attempts
+                    PermitLimit = 20, // 20 attempts
                     Window = TimeSpan.FromMinutes(15), // per 15 minutes
                     QueueProcessingOrder = System.Threading.RateLimiting.QueueProcessingOrder.OldestFirst,
                     QueueLimit = 0 // No queueing
@@ -161,7 +177,7 @@ try
                 partitionKey: context.GetClientIp(),
                 factory: _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
                 {
-                    PermitLimit = 5, // 5 attempts
+                    PermitLimit = 100, // 100 attempts
                     Window = TimeSpan.FromMinutes(15), // per 15 minutes
                     QueueProcessingOrder = System.Threading.RateLimiting.QueueProcessingOrder.OldestFirst,
                     QueueLimit = 0 // No queueing

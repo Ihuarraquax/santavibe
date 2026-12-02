@@ -196,6 +196,22 @@ export class AuthService {
    * @returns Standardized error response
    */
   private handleApiError(error: HttpErrorResponse): ErrorResponse {
+    if (error.status === 429) {
+      return {
+        error: 'RateLimitExceeded',
+        message: 'Zbyt wiele prób rejestracji. Spróbuj ponownie za kilka minut. ⏰',
+        details: null
+      };
+    }
+
+    if (error.status === 0) {
+      return {
+        error: 'NetworkError',
+        message: 'Błąd połączenia. Sprawdź swoje połączenie internetowe.',
+        details: null
+      };
+    }
+
     if (error.error && typeof error.error === 'object') {
       // Backend returned an ErrorResponse
       return error.error as ErrorResponse;

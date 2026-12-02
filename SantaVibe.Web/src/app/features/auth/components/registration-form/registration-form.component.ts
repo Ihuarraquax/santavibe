@@ -126,16 +126,16 @@ export class RegistrationFormComponent {
     if (error.details) {
       // Map field errors to form controls
       this.mapFieldErrors(error.details);
-    } else if (error.error === 'EmailAlreadyExists' || error.message?.includes('email')) {
-      // Email already exists
+    } else if (error.error === 'EmailAlreadyExists') {
+      // Email already exists. Note: do NOT call updateValueAndValidity() after setErrors() -
+      // it re-runs validators and wipes the manually set error, so the user would see nothing.
       const emailControl = this.registrationForm.get('email');
       if (emailControl) {
-        emailControl.setErrors({
-          serverError: 'Ten email jest już zarejestrowany'
-        });
+        emailControl.setErrors({ emailTaken: true });
         emailControl.markAsTouched();
-        emailControl.updateValueAndValidity({ onlySelf: false });
       }
+      this.formLevelError.set('Konto z tym adresem email już istnieje. Zaloguj się lub użyj innego adresu. 🎅');
+      this.focusField('email');
     } else if (error.error === 'RateLimitExceeded') {
       this.formLevelError.set('Zbyt wiele prób rejestracji. Spróbuj ponownie za kilka minut. ⏰');
     } else if (error.error === 'UnknownError' || !error.message) {
@@ -151,6 +151,7 @@ export class RegistrationFormComponent {
    * Maps API field errors to form controls.
    */
   private mapFieldErrors(details: Record<string, string[]>): void {
+    let firstField: string | null = null;
     Object.entries(details).forEach(([field, errors]) => {
       // Normalize field name (lowercase first letter)
       const normalizedField = field.charAt(0).toLowerCase() + field.slice(1);
@@ -158,8 +159,26 @@ export class RegistrationFormComponent {
       if (control && errors.length > 0) {
         control.setErrors({ serverError: errors[0] });
         control.markAsTouched();
-        control.updateValueAndValidity({ onlySelf: false });
+        firstField ??= normalizedField;
       }
+    });
+
+    if (firstField) {
+      this.focusField(firstField);
+    } else {
+      this.formLevelError.set('Sprawdź poprawność danych w formularzu.');
+    }
+  }
+
+  /**
+   * Scrolls a field into view and focuses it - on mobile the field is often off-screen
+   * when the user taps the submit button, so an inline error alone is easy to miss.
+   */
+  private focusField(fieldId: string): void {
+    setTimeout(() => {
+      const element = document.getElementById(fieldId);
+      element?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      element?.focus({ preventScroll: true });
     });
   }
 
@@ -176,6 +195,10 @@ export class RegistrationFormComponent {
 
     if (control.hasError('email')) {
       return 'Nieprawidłowy format email';
+    }
+
+    if (control.hasError('emailTaken')) {
+      return 'Ten email jest już zarejestrowany.';
     }
 
     if (control.hasError('serverError')) {

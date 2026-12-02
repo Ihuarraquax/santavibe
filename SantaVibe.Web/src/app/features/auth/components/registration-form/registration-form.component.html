@@ -30,6 +30,13 @@
     @if (hasFieldError('email')) {
       <p class="mt-2 text-sm text-red-600 dark:text-red-500">
         {{ getEmailErrorMessage() }}
+        @if (registrationForm.get('email')?.hasError('emailTaken')) {
+          <a
+            routerLink="/login"
+            [queryParams]="returnUrl() !== '/groups' ? { returnUrl: returnUrl() } : {}"
+            class="font-medium underline hover:no-underline"
+          >Zaloguj się</a>
+        }
       </p>
     }
   </div>
